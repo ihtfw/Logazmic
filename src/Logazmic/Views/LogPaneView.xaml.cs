@@ -85,13 +85,15 @@ namespace Logazmic.Views
                 return;
             }
 
-            view.SortDescriptions.Clear();
-            if (nextDirection.HasValue && !string.IsNullOrEmpty(e.Column.SortMemberPath))
+            using (view.DeferRefresh())
             {
-                e.Column.SortDirection = nextDirection.Value;
-                view.SortDescriptions.Add(new SortDescription(e.Column.SortMemberPath, nextDirection.Value));
+                view.SortDescriptions.Clear();
+                if (nextDirection.HasValue && !string.IsNullOrEmpty(e.Column.SortMemberPath))
+                {
+                    e.Column.SortDirection = nextDirection.Value;
+                    view.SortDescriptions.Add(new SortDescription(e.Column.SortMemberPath, nextDirection.Value));
+                }
             }
-            view.Refresh();
         }
 
         private void TreeViewSelectedItemChanged(object sender, RoutedEventArgs e)
