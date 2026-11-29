@@ -59,20 +59,12 @@ namespace Logazmic.Views
         {
             e.Handled = true;
             var grid = (DataGrid)sender;
-
-            ListSortDirection? nextDirection;
-            if (e.Column.SortDirection == null)
+            ListSortDirection? nextDirection = e.Column.SortDirection switch
             {
-                nextDirection = ListSortDirection.Ascending;
-            }
-            else if (e.Column.SortDirection == ListSortDirection.Ascending)
-            {
-                nextDirection = ListSortDirection.Descending;
-            }
-            else
-            {
-                nextDirection = null;
-            }
+                null => ListSortDirection.Ascending,
+                ListSortDirection.Ascending => ListSortDirection.Descending,
+                _ => null,
+            };
 
             foreach (var column in grid.Columns)
             {
