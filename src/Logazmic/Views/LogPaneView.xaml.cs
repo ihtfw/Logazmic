@@ -1,6 +1,8 @@
 ﻿using System.Collections.Generic;
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using Logazmic.Utils;
 
 namespace Logazmic.Views
@@ -45,6 +47,51 @@ namespace Logazmic.Views
                     return;
                 LogDataGrid.ScrollIntoView(LogDataGrid.SelectedItem);
             });
+        }
+
+        /// <summary>
+        /// Three-state column sorting: ascending -> descending -> unsorted (original arrival order).
+        /// The built-in DataGrid sorting only toggles between ascending and descending; clearing the
+        /// view's sort descriptions restores the source collection order exactly, since sorting never
+        /// reorders <see cref="ViewModels.LogPaneViewModel.LogMessages"/> itself.
+        /// </summary>
+        private void OnLogDataGridSorting(object sender, DataGridSortingEventArgs e)
+        {
+            e.Handled = true;
+            var grid = (DataGrid)sender;
+
+            ListSortDirection? nextDirection;
+            if (e.Column.SortDirection == null)
+            {
+                nextDirection = ListSortDirection.Ascending;
+            }
+            else if (e.Column.SortDirection == ListSortDirection.Ascending)
+            {
+                nextDirection = ListSortDirection.Descending;
+            }
+            else
+            {
+                nextDirection = null;
+            }
+
+            foreach (var column in grid.Columns)
+            {
+                column.SortDirection = null;
+            }
+
+            var view = CollectionViewSource.GetDefaultView(grid.ItemsSource);
+            if (view == null)
+            {
+                return;
+            }
+
+            view.SortDescriptions.Clear();
+            if (nextDirection.HasValue && !string.IsNullOrEmpty(e.Column.SortMemberPath))
+            {
+                e.Column.SortDirection = nextDirection.Value;
+                view.SortDescriptions.Add(new SortDescription(e.Column.SortMemberPath, nextDirection.Value));
+            }
+            view.Refresh();
         }
 
         private void TreeViewSelectedItemChanged(object sender, RoutedEventArgs e)
