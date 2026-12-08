@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Logazmic.Core.Filters;
 using Logazmic.Core.Log;
 using Logazmic.ViewModels;
@@ -54,8 +55,8 @@ namespace Logazmic.Tests.Core.Filters
             services.EventAggregator.Subscribe(listener);
             var model = new TimeFilterViewModel(services, profile);
 
-            model.StartTime = "28.01.2026 08:00:20";
-            model.EndTime = "28.01.2026 08:00:21.1234567";
+            model.StartTime = "28/01/2026 08:00:20";
+            model.EndTime = "28/01/2026 08:00:21.1234567";
 
             Assert.That(profile.StartTime, Is.EqualTo(Start));
             Assert.That(profile.EndTime, Is.EqualTo(Start.AddSeconds(1).AddTicks(1234567)));
@@ -75,15 +76,15 @@ namespace Logazmic.Tests.Core.Filters
             var profile = new FiltersProfile { StartTime = Start, EndTime = Start.AddHours(1) };
             var model = new TimeFilterViewModel(new LogPaneServices(), profile);
 
-            model.StartTime = "31.02.2026 08:00:20";
+            model.StartTime = "31/02/2026 08:00:20";
             Assert.That(model.Error, Is.Not.Empty);
             Assert.That(profile.StartTime, Is.EqualTo(Start));
 
-            model.StartTime = "28.01.2026 10:00:20";
+            model.StartTime = "28/01/2026 10:00:20";
             Assert.That(model.Error, Is.Not.Empty);
             Assert.That(profile.StartTime, Is.EqualTo(Start));
 
-            model.EndTime = "28.01.2026 11:00:20";
+            model.EndTime = "28/01/2026 11:00:20";
             Assert.That(model.Error, Is.Null);
             Assert.That(profile.StartTime, Is.EqualTo(Start.AddHours(2)));
             Assert.That(profile.EndTime, Is.EqualTo(Start.AddHours(3)));
@@ -102,8 +103,8 @@ namespace Logazmic.Tests.Core.Filters
 
             Assert.That(profile.StartTime, Is.EqualTo(saved.StartTime));
             Assert.That(profile.EndTime, Is.EqualTo(saved.EndTime));
-            Assert.That(model.TimeFilter.StartTime, Is.EqualTo("28.01.2026 08:00:20.1234567"));
-            Assert.That(model.TimeFilter.EndTime, Is.EqualTo("29.01.2026 08:00:20"));
+            Assert.That(model.TimeFilter.StartTime, Is.EqualTo("28/01/2026 08:00:20.1234567"));
+            Assert.That(model.TimeFilter.EndTime, Is.EqualTo("29/01/2026 08:00:20"));
             Assert.That(model.TimeFilter.Error, Is.Null);
 
             profile.Apply(JsonConvert.DeserializeObject<FiltersProfile>("{}"));
@@ -139,7 +140,7 @@ namespace Logazmic.Tests.Core.Filters
             var profile = new FiltersProfile();
             var model = new TimeFilterViewModel(new LogPaneServices(), profile);
             model.StartTime = "28012026080000";
-            Assert.That(model.StartTime, Is.EqualTo("28.01.2026 08:00:00"));
+            Assert.That(model.StartTime, Is.EqualTo("28/01/2026 08:00:00"));
             Assert.That(profile.StartTime, Is.EqualTo(new DateTime(2026, 1, 28, 8, 0, 0)));
             Assert.That(model.Error, Is.Null);
         }
@@ -150,27 +151,40 @@ namespace Logazmic.Tests.Core.Filters
             var profile = new FiltersProfile();
             var model = new TimeFilterViewModel(new LogPaneServices(), profile);
             model.IncludeRange(Start, Start);
-            Assert.That(model.StartTime, Is.EqualTo("28.01.2026 08:00:20"));
-            Assert.That(model.EndTime, Is.EqualTo(model.StartTime));
+            Assert.That(model.StartTime, Is.Null);
+            Assert.That(model.EndTime, Is.Null);
+            Assert.That(model.StartWatermark, Is.EqualTo("From: 28/01/2026 08:00:20"));
+            Assert.That(model.EndWatermark, Is.EqualTo("To: 28/01/2026 08:00:20"));
+            Assert.That(model.StartBoundary, Is.Null);
+            Assert.That(model.EndBoundary, Is.Null);
 
             model.IncludeRange(Start.AddSeconds(-1), Start.AddDays(1));
-            Assert.That(model.StartTime, Is.EqualTo("28.01.2026 08:00:19"));
-            Assert.That(model.EndTime, Is.EqualTo("29.01.2026 08:00:20"));
+            Assert.That(model.StartSuggestion, Is.EqualTo(Start.AddSeconds(-1)));
+            Assert.That(model.EndSuggestion, Is.EqualTo(Start.AddDays(1)));
             Assert.That(profile.StartTime, Is.Null);
             Assert.That(profile.EndTime, Is.Null);
+            Assert.That(new TimeFilter(profile.StartTime, profile.EndTime).Contains(Start.AddDays(10)), Is.True);
 
             model.StartTime = "28012026080000";
+            Assert.That(model.StartBoundary, Is.EqualTo(new DateTime(2026, 1, 28, 8, 0, 0)));
             model.IncludeRange(Start.AddDays(-1), Start.AddDays(2));
-            Assert.That(model.StartTime, Is.EqualTo("28.01.2026 08:00:00"));
-            Assert.That(model.EndTime, Is.EqualTo("30.01.2026 08:00:20"));
+            Assert.That(model.StartTime, Is.EqualTo("28/01/2026 08:00:00"));
+            Assert.That(model.EndTime, Is.Null);
+            Assert.That(model.EndWatermark, Is.EqualTo("To: 30/01/2026 08:00:20"));
             Assert.That(profile.EndTime, Is.Null);
+            Assert.That(new TimeFilter(profile.StartTime, profile.EndTime).Contains(Start.AddDays(10)), Is.True);
 
+            model.EndTime = "30/01/2026 08:00:20";
             model.EndTime = "";
             model.IncludeRange(Start, Start.AddDays(3));
             Assert.That(model.EndTime, Is.Empty);
+            Assert.That(profile.EndTime, Is.Null);
+            Assert.That(model.EndWatermark, Is.EqualTo("To: 31/01/2026 08:00:20"));
             model.ClearAvailableRange();
-            Assert.That(model.StartTime, Is.EqualTo("28.01.2026 08:00:00"));
+            Assert.That(model.StartTime, Is.EqualTo("28/01/2026 08:00:00"));
             Assert.That(model.EndTime, Is.Empty);
+            Assert.That(model.StartWatermark, Is.EqualTo("From"));
+            Assert.That(model.EndWatermark, Is.EqualTo("To"));
         }
 
         [Test]
@@ -180,13 +194,14 @@ namespace Logazmic.Tests.Core.Filters
             var model = new TimeFilterViewModel(new LogPaneServices(), profile);
             model.IncludeRange(Start, Start.AddDays(1));
             model.ClearAvailableRange();
-            Assert.That(model.StartTime, Is.Null);
-            Assert.That(model.EndTime, Is.Null);
+            Assert.That(model.StartSuggestion, Is.Null);
+            Assert.That(model.EndSuggestion, Is.Null);
 
             model.IncludeRange(Start, Start.AddDays(1));
             model.StartTime = "invalid";
             model.UpdateFilters();
-            Assert.That(model.StartTime, Is.EqualTo("28.01.2026 08:00:20"));
+            Assert.That(model.StartTime, Is.Null);
+            Assert.That(model.StartWatermark, Is.EqualTo("From: 28/01/2026 08:00:20"));
             Assert.That(model.HasError, Is.False);
         }
         [TestCase(DateTimeKind.Unspecified)]
@@ -199,11 +214,11 @@ namespace Logazmic.Tests.Core.Filters
             var model = new TimeFilterViewModel(new LogPaneServices(), profile, zone);
             model.SetUtcTime(false);
             model.IncludeRange(raw, raw.AddHours(1));
-            Assert.That(model.StartTime, Is.EqualTo("28.01.2026 15:00:20"));
-            Assert.That(model.EndTime, Is.EqualTo("28.01.2026 16:00:20"));
+            Assert.That(model.StartWatermark, Is.EqualTo("From: 28/01/2026 15:00:20"));
+            Assert.That(model.EndWatermark, Is.EqualTo("To: 28/01/2026 16:00:20"));
 
-            model.StartTime = "28.01.2026 15:10:20";
-            model.EndTime = "28.01.2026 15:20:20";
+            model.StartTime = "28/01/2026 15:10:20";
+            model.EndTime = "28/01/2026 15:20:20";
             Assert.That(profile.StartTime, Is.EqualTo(raw.AddMinutes(10)));
             Assert.That(profile.StartTime.Value.Kind, Is.EqualTo(kind));
             Assert.That(profile.EndTime, Is.EqualTo(raw.AddMinutes(20)));
@@ -215,17 +230,17 @@ namespace Logazmic.Tests.Core.Filters
             Assert.That(logic.IsFiltered(message), Is.True);
 
             model.SetUtcTime(true);
-            Assert.That(model.StartTime, Is.EqualTo("28.01.2026 08:10:20"));
-            Assert.That(model.EndTime, Is.EqualTo("28.01.2026 08:20:20"));
+            Assert.That(model.StartTime, Is.EqualTo("28/01/2026 08:10:20"));
+            Assert.That(model.EndTime, Is.EqualTo("28/01/2026 08:20:20"));
             Assert.That(profile.StartTime, Is.EqualTo(raw.AddMinutes(10)));
             Assert.That(logic.IsFiltered(message), Is.True);
             model.SetUtcTime(false);
-            Assert.That(model.StartTime, Is.EqualTo("28.01.2026 15:10:20"));
+            Assert.That(model.StartTime, Is.EqualTo("28/01/2026 15:10:20"));
 
             var saved = JsonConvert.DeserializeObject<FiltersProfile>(JsonConvert.SerializeObject(profile));
             profile.Apply(saved);
             model.UpdateFilters();
-            Assert.That(model.StartTime, Is.EqualTo("28.01.2026 15:10:20"));
+            Assert.That(model.StartTime, Is.EqualTo("28/01/2026 15:10:20"));
             Assert.That(profile.StartTime, Is.EqualTo(raw.AddMinutes(10)));
 
             model.StartTime = string.Empty;
@@ -243,12 +258,12 @@ namespace Logazmic.Tests.Core.Filters
             var model = new TimeFilterViewModel(new LogPaneServices(), profile, zone);
             model.IncludeRange(raw, raw.AddHours(1));
             model.SetUtcTime(false);
-            Assert.That(model.StartTime, Is.EqualTo("28.01.2026 08:00:20"));
-            model.StartTime = "28.01.2026 08:10:20";
+            Assert.That(model.StartWatermark, Is.EqualTo("From: 28/01/2026 08:00:20"));
+            model.StartTime = "28/01/2026 08:10:20";
             Assert.That(profile.StartTime, Is.EqualTo(raw.AddMinutes(10)));
             Assert.That(profile.StartTime.Value.Kind, Is.EqualTo(DateTimeKind.Local));
             model.SetUtcTime(true);
-            Assert.That(model.StartTime, Is.EqualTo("28.01.2026 08:10:20"));
+            Assert.That(model.StartTime, Is.EqualTo("28/01/2026 08:10:20"));
         }
 
         [Test]
@@ -259,16 +274,82 @@ namespace Logazmic.Tests.Core.Filters
             var model = new TimeFilterViewModel(new LogPaneServices(), profile, zone);
             model.IncludeRange(Start, Start.AddHours(1));
             model.SetUtcTime(false);
-            Assert.That(model.StartTime, Is.EqualTo("28.01.2026 15:00:20"));
-            Assert.That(model.EndTime, Is.EqualTo("28.01.2026 16:00:20"));
+            Assert.That(model.StartWatermark, Is.EqualTo("From: 28/01/2026 15:00:20"));
+            Assert.That(model.EndWatermark, Is.EqualTo("To: 28/01/2026 16:00:20"));
             model.IncludeRange(Start, Start.AddHours(2));
-            Assert.That(model.EndTime, Is.EqualTo("28.01.2026 17:00:20"));
+            Assert.That(model.EndWatermark, Is.EqualTo("To: 28/01/2026 17:00:20"));
             model.SetUtcTime(true);
-            Assert.That(model.StartTime, Is.EqualTo("28.01.2026 08:00:20"));
-            Assert.That(model.EndTime, Is.EqualTo("28.01.2026 10:00:20"));
+            Assert.That(model.StartWatermark, Is.EqualTo("From: 28/01/2026 08:00:20"));
+            Assert.That(model.EndWatermark, Is.EqualTo("To: 28/01/2026 10:00:20"));
             Assert.That(profile.StartTime, Is.Null);
             Assert.That(profile.EndTime, Is.Null);
         }
+        [Test]
+        public void AutomaticBounds_NotifyOnlyChangedAutomaticValues()
+        {
+            var model = new TimeFilterViewModel(new LogPaneServices(), new FiltersProfile());
+            model.IncludeRange(Start, Start.AddHours(1));
+            var notifications = new List<string>();
+            model.PropertyChanged += (_, args) => notifications.Add(args.PropertyName);
+
+            model.IncludeRange(Start.AddMinutes(10), Start.AddMinutes(20));
+            Assert.That(notifications, Is.Empty);
+            model.IncludeRange(Start, Start.AddHours(2));
+            Assert.That(notifications, Is.EqualTo(new[] { nameof(model.EndSuggestion), nameof(model.EndWatermark) }));
+
+            model.EndTime = string.Empty;
+            notifications.Clear();
+            model.IncludeRange(Start, Start.AddHours(3));
+            Assert.That(notifications, Is.EqualTo(new[] { nameof(model.EndSuggestion), nameof(model.EndWatermark) }));
+            Assert.That(model.EndTime, Is.Empty);
+        }
+
+        [Test]
+        public void Suggestions_PreserveIncompleteInputAndAllowFutureBounds()
+        {
+            var profile = new FiltersProfile();
+            var model = new TimeFilterViewModel(new LogPaneServices(), profile);
+            model.IncludeRange(Start, Start.AddHours(1));
+            model.StartTime = "28/01";
+            model.IncludeRange(Start.AddDays(-1), Start.AddDays(1));
+            Assert.That(model.StartTime, Is.EqualTo("28/01"));
+            Assert.That(model.StartWatermark, Is.EqualTo("From: 27/01/2026 08:00:20"));
+            Assert.That(profile.StartTime, Is.Null);
+            Assert.That(profile.EndTime, Is.Null);
+
+            model.StartTime = "31/01/2026 08:00:20";
+            Assert.That(model.Error, Is.Null);
+            Assert.That(profile.StartTime, Is.EqualTo(Start.AddDays(3)));
+            Assert.That(profile.EndTime, Is.Null);
+            Assert.That(model.EndTime, Is.Null);
+            Assert.That(new TimeFilter(profile.StartTime, profile.EndTime).Contains(Start.AddDays(4)), Is.True);
+
+            model.StartTime = string.Empty;
+            Assert.That(profile.StartTime, Is.Null);
+            Assert.That(model.StartWatermark, Is.EqualTo("From: 27/01/2026 08:00:20"));
+        }
+
+        [Test]
+        public void Validation_ShowsErrorsOnlyAfterEditIsCompleted()
+        {
+            var profile = new FiltersProfile { StartTime = Start };
+            var model = new TimeFilterViewModel(new LogPaneServices(), profile);
+            model.StartTime = "28/01";
+            Assert.That(model.HasError, Is.False);
+            Assert.That(profile.StartTime, Is.EqualTo(Start));
+
+            model.Validate();
+            Assert.That(model.HasError, Is.True);
+            model.StartTime = "28/01/202";
+            Assert.That(model.HasError, Is.False);
+            Assert.That(profile.StartTime, Is.EqualTo(Start));
+
+            model.StartTime = "28/01/2026 09:00:20";
+            Assert.That(profile.StartTime, Is.EqualTo(Start.AddHours(1)));
+            model.Validate();
+            Assert.That(model.HasError, Is.False);
+        }
+
         private class RefreshListener : IHandle<RefreshEvent>
         {
             public int Count { get; private set; }

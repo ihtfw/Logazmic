@@ -11,30 +11,51 @@
     VerticalAlignment="Center"
     mc:Ignorable="d">
     <Grid>
-        <StackPanel x:Name="Fields" Orientation="Horizontal">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <StackPanel x:Name="Fields" Orientation="Horizontal" HorizontalAlignment="Left">
             <controls:DateTimeTextBox
-                Width="200"
                 Style="{DynamicResource {x:Type TextBox}}"
                 VerticalAlignment="Center"
                 metro:TextBoxHelper.Watermark="{Binding StartWatermark}"
                 metro:TextBoxHelper.ClearTextButton="True"
                 Text="{Binding StartTime, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, Delay=150}"
                 Maximum="{Binding EndBoundary}"
-                ToolTip="Start (inclusive), as displayed in TIME. Follows loaded data until edited. Clear for no lower bound." />
+                SuggestedValue="{Binding StartSuggestion}"
+                LostKeyboardFocus="OnFieldLostKeyboardFocus">
+                <controls:DateTimeTextBox.ToolTip>
+                    <TextBlock MaxWidth="320" TextWrapping="Wrap">
+                        Start (inclusive): dd/MM/yyyy HH:mm:ss, with optional fractional seconds.
+                        The watermark shows the earliest loaded timestamp, not an active filter.
+                        Clear for no lower bound. Up/Down in an empty field adjusts the suggestion by one second.
+                    </TextBlock>
+                </controls:DateTimeTextBox.ToolTip>
+            </controls:DateTimeTextBox>
             <TextBlock Margin="5,0" VerticalAlignment="Center" Text="–" />
             <controls:DateTimeTextBox
-                Width="200"
                 Style="{DynamicResource {x:Type TextBox}}"
                 VerticalAlignment="Center"
                 metro:TextBoxHelper.Watermark="{Binding EndWatermark}"
                 metro:TextBoxHelper.ClearTextButton="True"
                 Text="{Binding EndTime, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged, Delay=150}"
                 Minimum="{Binding StartBoundary}"
-                ToolTip="End (inclusive), as displayed in TIME. Follows loaded data until edited. Clear for no upper bound." />
+                SuggestedValue="{Binding EndSuggestion}"
+                LostKeyboardFocus="OnFieldLostKeyboardFocus">
+                <controls:DateTimeTextBox.ToolTip>
+                    <TextBlock MaxWidth="320" TextWrapping="Wrap">
+                        End (inclusive): dd/MM/yyyy HH:mm:ss, with optional fractional seconds.
+                        The watermark shows the latest loaded timestamp, not an active filter.
+                        Clear for no upper bound. Up/Down in an empty field adjusts the suggestion by one second.
+                    </TextBlock>
+                </controls:DateTimeTextBox.ToolTip>
+            </controls:DateTimeTextBox>
         </StackPanel>
-        <Canvas Height="0" VerticalAlignment="Bottom" IsHitTestVisible="False">
-            <Canvas.Style>
-                <Style TargetType="Canvas">
+        <Border Grid.Row="1" MaxWidth="{Binding ActualWidth, ElementName=Fields}"
+                HorizontalAlignment="Left" Background="{DynamicResource WhiteBrush}" Padding="2" IsHitTestVisible="False">
+            <Border.Style>
+                <Style TargetType="Border">
                     <Setter Property="Visibility" Value="Collapsed" />
                     <Style.Triggers>
                         <DataTrigger Binding="{Binding HasError}" Value="True">
@@ -42,11 +63,9 @@
                         </DataTrigger>
                     </Style.Triggers>
                 </Style>
-            </Canvas.Style>
-            <Border Canvas.Top="1" Background="{DynamicResource WhiteBrush}" Padding="2">
-                <TextBlock MaxWidth="420" FontSize="10" Foreground="{DynamicResource ValidationBrush}"
-                           Text="{Binding Error}" TextWrapping="Wrap" />
-            </Border>
-        </Canvas>
+            </Border.Style>
+            <TextBlock FontSize="10" Foreground="{DynamicResource ValidationBrush}"
+                       Text="{Binding Error}" TextWrapping="Wrap" />
+        </Border>
     </Grid>
 </UserControl>

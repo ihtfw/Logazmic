@@ -17,6 +17,9 @@ namespace Logazmic.Controls
         public static readonly DependencyProperty MaximumProperty = DependencyProperty.Register(
             nameof(Maximum), typeof(DateTime?), typeof(DateTimeTextBox));
 
+        public static readonly DependencyProperty SuggestedValueProperty = DependencyProperty.Register(
+            nameof(SuggestedValue), typeof(DateTime?), typeof(DateTimeTextBox));
+
         public DateTime? Minimum
         {
             get => (DateTime?)GetValue(MinimumProperty);
@@ -27,6 +30,12 @@ namespace Logazmic.Controls
         {
             get => (DateTime?)GetValue(MaximumProperty);
             set => SetValue(MaximumProperty, value);
+        }
+
+        public DateTime? SuggestedValue
+        {
+            get => (DateTime?)GetValue(SuggestedValueProperty);
+            set => SetValue(SuggestedValueProperty, value);
         }
 
         protected override void OnPreviewTextInput(TextCompositionEventArgs e)
@@ -67,15 +76,23 @@ namespace Logazmic.Controls
             {
                 var caret = SelectionStart;
                 var selectionLength = SelectionLength;
-                if (DateTimeInput.TryAdjustSection(Text, caret, e.Key == Key.Up ? 1 : -1, out var adjusted)
+                var text = Text;
+                if (string.IsNullOrWhiteSpace(text) && SuggestedValue.HasValue)
+                {
+                    text = DateTimeInput.FormatValue(SuggestedValue);
+                    // An empty editor has no selected section. Start with one-second steps.
+                    caret = DateTimeInput.Format.Length - 1;
+                    selectionLength = 0;
+                }
+                if (DateTimeInput.TryAdjustSection(text, caret, e.Key == Key.Up ? 1 : -1, out var adjusted)
                     && DateTimeInput.TryParse(adjusted, out var value)
                     && (!Minimum.HasValue || value >= Minimum)
                     && (!Maximum.HasValue || value <= Maximum))
                 {
                     SetCurrentValue(TextProperty, adjusted);
                     Select(Math.Min(caret, Text.Length), Math.Min(selectionLength, Text.Length - Math.Min(caret, Text.Length)));
+                    e.Handled = true;
                 }
-                e.Handled = true;
             }
             base.OnPreviewKeyDown(e);
         }

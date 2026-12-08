@@ -14,9 +14,8 @@ namespace Logazmic.ViewModels.Filters
         private string _endTime;
         private DateTime? _availableStart;
         private DateTime? _availableEnd;
-        private bool _startEdited;
-        private bool _endEdited;
         private bool _utcTime = true;
+        private bool _showErrors;
         private readonly TimeZoneInfo _localTimeZone;
 
         public TimeFilterViewModel(LogPaneServices logPaneServices, FiltersProfile filtersProfile, TimeZoneInfo localTimeZone = null)
@@ -27,16 +26,18 @@ namespace Logazmic.ViewModels.Filters
             UpdateFilters();
         }
 
-        public string StartWatermark => "From: " + DateTimeInput.Format;
-        public string EndWatermark => "To: " + DateTimeInput.Format;
+        public DateTime? StartSuggestion => ToDisplayTime(_availableStart);
+        public DateTime? EndSuggestion => ToDisplayTime(_availableEnd);
+        public string StartWatermark => StartSuggestion.HasValue ? "From: " + DateTimeInput.FormatValue(StartSuggestion) : "From";
+        public string EndWatermark => EndSuggestion.HasValue ? "To: " + DateTimeInput.FormatValue(EndSuggestion) : "To";
 
         public string StartTime
         {
             get => _startTime;
             set
             {
-                _startEdited = true;
                 _startTime = DateTimeInput.ApplyMask(value);
+                HideErrors();
                 Apply();
             }
         }
@@ -46,21 +47,26 @@ namespace Logazmic.ViewModels.Filters
             get => _endTime;
             set
             {
-                _endEdited = true;
                 _endTime = DateTimeInput.ApplyMask(value);
+                HideErrors();
                 Apply();
             }
         }
 
         public string Error { get; private set; }
-        public bool HasError => !string.IsNullOrEmpty(Error);
+        public bool HasError => _showErrors && !string.IsNullOrEmpty(Error);
         public DateTime? StartBoundary => DateTimeInput.TryParse(StartTime, out var value) ? value : null;
         public DateTime? EndBoundary => DateTimeInput.TryParse(EndTime, out var value) ? value : null;
 
+        public void Validate()
+        {
+            Apply();
+            _showErrors = true;
+            NotifyOfPropertyChange(nameof(HasError));
+        }
+
         public void UpdateFilters()
         {
-            _startEdited = _filtersProfile.StartTime.HasValue;
-            _endEdited = _filtersProfile.EndTime.HasValue;
             UpdateDisplayedRange();
         }
 
@@ -75,44 +81,51 @@ namespace Logazmic.ViewModels.Filters
 
         private void UpdateDisplayedRange()
         {
-            _startTime = DateTimeInput.FormatValue(ToDisplayTime(_startEdited ? _filtersProfile.StartTime : _availableStart));
-            _endTime = DateTimeInput.FormatValue(ToDisplayTime(_endEdited ? _filtersProfile.EndTime : _availableEnd));
+            _startTime = DateTimeInput.FormatValue(ToDisplayTime(_filtersProfile.StartTime));
+            _endTime = DateTimeInput.FormatValue(ToDisplayTime(_filtersProfile.EndTime));
             Error = null;
             NotifyOfPropertyChange(nameof(StartTime));
             NotifyOfPropertyChange(nameof(EndTime));
             NotifyOfPropertyChange(nameof(StartBoundary));
             NotifyOfPropertyChange(nameof(EndBoundary));
+            NotifyAvailableRange(true, true);
         }
 
-        // Automatic bounds describe the loaded data, but do not exclude later arrivals.
-        // Once edited (or cleared), a bound belongs to the user and stops following the log.
+        // Loaded data only updates suggestions. Only text entered by the user filters arrivals.
         public void IncludeRange(DateTime start, DateTime end)
         {
-            _availableStart = !_availableStart.HasValue || start < _availableStart ? start : _availableStart;
-            _availableEnd = !_availableEnd.HasValue || end > _availableEnd ? end : _availableEnd;
-            UpdateAutomaticBounds();
+            var startChanged = !_availableStart.HasValue || start < _availableStart.Value;
+            var endChanged = !_availableEnd.HasValue || end > _availableEnd.Value;
+            if (!startChanged && !endChanged)
+                return;
+
+            if (startChanged)
+                _availableStart = start;
+            if (endChanged)
+                _availableEnd = end;
+            NotifyAvailableRange(startChanged, endChanged);
         }
 
         public void ClearAvailableRange()
         {
+            var startChanged = _availableStart.HasValue;
+            var endChanged = _availableEnd.HasValue;
             _availableStart = null;
             _availableEnd = null;
-            UpdateAutomaticBounds();
+            NotifyAvailableRange(startChanged, endChanged);
         }
 
-        private void UpdateAutomaticBounds()
+        private void NotifyAvailableRange(bool startChanged, bool endChanged)
         {
-            if (!_startEdited)
+            if (startChanged)
             {
-                _startTime = DateTimeInput.FormatValue(ToDisplayTime(_availableStart));
-                NotifyOfPropertyChange(nameof(StartTime));
-                NotifyOfPropertyChange(nameof(StartBoundary));
+                NotifyOfPropertyChange(nameof(StartSuggestion));
+                NotifyOfPropertyChange(nameof(StartWatermark));
             }
-            if (!_endEdited)
+            if (endChanged)
             {
-                _endTime = DateTimeInput.FormatValue(ToDisplayTime(_availableEnd));
-                NotifyOfPropertyChange(nameof(EndTime));
-                NotifyOfPropertyChange(nameof(EndBoundary));
+                NotifyOfPropertyChange(nameof(EndSuggestion));
+                NotifyOfPropertyChange(nameof(EndWatermark));
             }
         }
 
@@ -124,8 +137,7 @@ namespace Logazmic.ViewModels.Filters
                 return;
             }
 
-            // An automatic endpoint must not prevent extending the range beyond the data loaded so far.
-            if (_startEdited && _endEdited && startTime.HasValue && endTime.HasValue && startTime > endTime)
+            if (startTime.HasValue && endTime.HasValue && startTime > endTime)
             {
                 Error = "Start must not be after end. Previous range remains active.";
                 return;
@@ -133,8 +145,8 @@ namespace Logazmic.ViewModels.Filters
 
             try
             {
-                startTime = _startEdited ? ToStoredTime(startTime) : null;
-                endTime = _endEdited ? ToStoredTime(endTime) : null;
+                startTime = ToStoredTime(startTime);
+                endTime = ToStoredTime(endTime);
             }
             catch (ArgumentException)
             {
@@ -149,6 +161,15 @@ namespace Logazmic.ViewModels.Filters
             _filtersProfile.StartTime = startTime;
             _filtersProfile.EndTime = endTime;
             _logPaneServices.EventAggregator.PublishOnCurrentThread(RefreshEvent.Partial);
+        }
+
+        private void HideErrors()
+        {
+            if (!_showErrors)
+                return;
+
+            _showErrors = false;
+            NotifyOfPropertyChange(nameof(HasError));
         }
 
         private DateTime? ToDisplayTime(DateTime? value)

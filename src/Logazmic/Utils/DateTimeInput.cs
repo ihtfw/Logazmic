@@ -8,12 +8,14 @@ namespace Logazmic.Utils
 {
     public static class DateTimeInput
     {
-        public static string Format => Regex.Replace(CultureInfo.CurrentCulture.DateTimeFormat.ShortDatePattern,
-            "d+|M+|y+", match => match.Value[0] == 'y' ? "yyyy" : new string(match.Value[0], 2)) + " HH:mm:ss";
+        private static readonly string[] ClipboardFormats = { "dd/MM/yyyy hh:mm:ss tt", "dd/MM/yyyy HH:mm:ss:fff" };
+
+        // Match the TIME column, including in cultures with a different day/month order.
+        public static string Format => "dd/MM/yyyy HH:mm:ss";
 
         public static string FormatValue(DateTime? value)
         {
-            return value?.ToString(Format + ".FFFFFFF", CultureInfo.CurrentCulture);
+            return value?.ToString(Format + ".FFFFFFF", CultureInfo.InvariantCulture);
         }
 
         public static string ApplyMask(string text)
@@ -21,10 +23,15 @@ namespace Logazmic.Utils
             if (string.IsNullOrWhiteSpace(text))
                 return text;
 
-            var mask = Regex.Replace(Format, "d+|M+|y+|H+|m+|s+", match => new string('0', match.Length))
-                .Replace("/", CultureInfo.CurrentCulture.DateTimeFormat.DateSeparator)
-                .Replace(":", CultureInfo.CurrentCulture.DateTimeFormat.TimeSeparator)
-                .Replace("'", string.Empty);
+            // Normalize copied TIME values before the digit mask can discard AM/PM or separators.
+            if (DateTime.TryParseExact(text.Trim(), ClipboardFormats,
+                CultureInfo.InvariantCulture, DateTimeStyles.None, out var copied))
+                return FormatValue(copied);
+
+            if (TryParse(text.Trim(), out _))
+                return text.Trim();
+
+            const string mask = "00/00/0000 00:00:00";
             if (text.Any(c => !char.IsDigit(c) && !mask.Contains(c) && c != '.'))
                 return text;
 
@@ -53,7 +60,7 @@ namespace Logazmic.Utils
             if (string.IsNullOrWhiteSpace(text))
                 return true;
 
-            if (!DateTime.TryParseExact(text, Format + ".FFFFFFF", CultureInfo.CurrentCulture,
+            if (!DateTime.TryParseExact(text, Format + ".FFFFFFF", CultureInfo.InvariantCulture,
                 DateTimeStyles.None, out var parsed))
                 return false;
 
@@ -87,10 +94,10 @@ namespace Logazmic.Utils
                 {
                     switch (formats[section].Value[0])
                     {
-                        case 'd': value = value.AddDays(delta); break;
-                        case 'M': value = value.AddMonths(delta); break;
-                        case 'y': value = value.AddYears(delta); break;
-                        case 'H': value = value.AddHours(delta); break;
+                        case 'd': value = value.AddDays(step); break;
+                        case 'M': value = value.AddMonths(step); break;
+                        case 'y': value = value.AddYears(step); break;
+                        case 'H': value = value.AddHours(step); break;
                         case 'm': value = value.AddMinutes(step); break;
                         case 's': value = value.AddSeconds(step); break;
                     }
@@ -103,7 +110,7 @@ namespace Logazmic.Utils
 
             // Keep fractional precision so repeated arrow presses retain the same step.
             adjusted = value.ToString(Format + (sections.Length > formats.Length
-                ? "." + new string('f', sections.Last().Length) : string.Empty), CultureInfo.CurrentCulture);
+                ? "." + new string('f', sections.Last().Length) : string.Empty), CultureInfo.InvariantCulture);
             return true;
         }
     }

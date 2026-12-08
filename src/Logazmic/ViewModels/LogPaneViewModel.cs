@@ -33,6 +33,11 @@ namespace Logazmic.ViewModels
         private readonly IDisposable _searchTextChangedSubscriber;
         private readonly IDisposable _utcTimeChangedSubscriber;
         private readonly FilterLogic _filterLogic;
+        private readonly object _timeRangeLock = new object();
+        private DateTime? _pendingStart;
+        private DateTime? _pendingEnd;
+        private bool _disposed;
+
         public LogPaneViewModel([NotNull] ReceiverBase receiver)
         {
             Receiver = receiver ?? throw new ArgumentNullException(nameof(receiver));
@@ -302,6 +307,11 @@ namespace Logazmic.ViewModels
         public void Clear()
         {
             LogMessages.Clear();
+            lock (_timeRangeLock)
+            {
+                _pendingStart = null;
+                _pendingEnd = null;
+            }
             ProfileFiltersViewModel.TimeFilter.ClearAvailableRange();
             Update();
         }
@@ -384,6 +394,21 @@ namespace Logazmic.ViewModels
 
             Execute.OnUIThread(() =>
             {
+                DateTime? start;
+                DateTime? end;
+                lock (_timeRangeLock)
+                {
+                    if (_disposed)
+                        return;
+
+                    start = _pendingStart;
+                    end = _pendingEnd;
+                    _pendingStart = null;
+                    _pendingEnd = null;
+                }
+                if (start.HasValue)
+                    ProfileFiltersViewModel.TimeFilter.IncludeRange(start.Value, end.Value);
+
                 var prevSelected = SelectedLogMessage;
                 CollectionViewSource.View?.Refresh();
                 if (CollectionViewSource.View != null && prevSelected != null)
@@ -449,26 +474,27 @@ namespace Logazmic.ViewModels
 
         #region OnNewMessages
 
-        private void UpdateTimeRange(IEnumerable<LogMessage> messages)
+        private void UpdateTimeRange(DateTime time)
         {
-            DateTime? start = null;
-            DateTime? end = null;
-            foreach (var message in messages)
+            // Only accumulate on the receiver thread. DoUpdate publishes once per UI refresh.
+            lock (_timeRangeLock)
             {
-                var time = message.TimeStamp;
-                if (!start.HasValue || time < start.Value)
-                    start = time;
-                if (!end.HasValue || time > end.Value)
-                    end = time;
+                if (_disposed)
+                    return;
+
+                if (!_pendingStart.HasValue || time < _pendingStart.Value)
+                    _pendingStart = time;
+                if (!_pendingEnd.HasValue || time > _pendingEnd.Value)
+                    _pendingEnd = time;
             }
-            if (start.HasValue)
-                Execute.OnUIThread(() => ProfileFiltersViewModel.TimeFilter.IncludeRange(start.Value, end.Value));
         }
         private void OnNewMessages(object sender, IReadOnlyCollection<LogMessage> logMsgs)
         {
             lock (LogMessages)
             {
-                UpdateTimeRange(logMsgs);
+                foreach (var logMessage in logMsgs)
+                    UpdateTimeRange(logMessage.TimeStamp);
+
                 LogMessages.AddRange(logMsgs);
                 foreach (var logMessage in logMsgs)
                 {
@@ -484,7 +510,7 @@ namespace Logazmic.ViewModels
         {
             lock (LogMessages)
             {
-                UpdateTimeRange(new[] { logMsg });
+                UpdateTimeRange(logMsg.TimeStamp);
                 LogMessages.Add(logMsg);
                 ProfileFiltersViewModel.SourceFilterRootViewModel.Find(logMsg.LoggerNames);
                 
@@ -506,6 +532,12 @@ namespace Logazmic.ViewModels
 
         public void Dispose()
         {
+            lock (_timeRangeLock)
+            {
+                _disposed = true;
+                _pendingStart = null;
+                _pendingEnd = null;
+            }
             Logger.Info("Disposing LogPane: {0}", Receiver?.DisplayName ?? "(null)");
             LogPaneServices.EventAggregator.Unsubscribe(this);
 
