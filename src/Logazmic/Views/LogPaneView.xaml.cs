@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
+using System.Windows.Input;
 using Logazmic.Utils;
 
 namespace Logazmic.Views
@@ -54,9 +55,15 @@ namespace Logazmic.Views
         /// The built-in DataGrid sorting only toggles between ascending and descending; clearing the
         /// view's sort descriptions restores the source collection order exactly, since sorting never
         /// reorders <see cref="ViewModels.LogPaneViewModel.LogMessages"/> itself.
+        /// Shift+click is left to the built-in handler so additive multi-column sorting keeps working.
         /// </summary>
         private void OnLogDataGridSorting(object sender, DataGridSortingEventArgs e)
         {
+            if ((Keyboard.Modifiers & ModifierKeys.Shift) == ModifierKeys.Shift)
+            {
+                return;
+            }
+
             e.Handled = true;
             var grid = (DataGrid)sender;
             ListSortDirection? nextDirection = e.Column.SortDirection switch
