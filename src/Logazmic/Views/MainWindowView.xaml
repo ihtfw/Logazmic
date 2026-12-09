@@ -9,6 +9,7 @@
                    xmlns:controls="clr-namespace:Logazmic.Controls"
                    xmlns:views="clr-namespace:Logazmic.Views"
                    xmlns:i="http://schemas.microsoft.com/expression/2010/interactivity"
+                   xmlns:profilefilters="clr-namespace:Logazmic.Views.Filters.ProfileFilters"
                    xmlns:settings="clr-namespace:Logazmic.Settings"
                    mc:Ignorable="d"
                    d:DataContext="{d:DesignInstance viewModels:MainWindowViewModel}"
@@ -31,7 +32,7 @@
         </metro:FlyoutsControl>
     </metro:MetroWindow.Flyouts>
     <DockPanel>
-        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal">
+        <WrapPanel DockPanel.Dock="Top" Orientation="Horizontal">
 
 
             <controls:MetroButton cal:Message.Attach="Open" ToolTip="Open File. Control+O"
@@ -91,7 +92,9 @@
 
             <ContentControl Margin="5,0,5,0" Width="150" VerticalAlignment="Center"
                             cal:View.Model="{Binding Path=ActiveItem.ProfilesFiltersViewModel}"/>
-        </StackPanel>
+            <profilefilters:DateTimeFilterView Margin="5,2"
+                                               DataContext="{Binding ActiveItem.ProfileFiltersViewModel.TimeFilter}" />
+        </WrapPanel>
         <StatusBar DockPanel.Dock="Bottom" Visibility="{Binding Source={x:Static settings:LogazmicSettings.Instance}, Path=ShowStatusBar, Converter={StaticResource BooleanToVisibilityConverter}}">
             <StatusBarItem DockPanel.Dock="Right">
                 <TextBlock Text="{Binding Version, Mode=OneWay}" />
@@ -131,12 +134,12 @@
                                               cal:Action.TargetWithoutContext="{Binding Source={x:Reference MetroWindow}, Path=DataContext}" 
                                               cal:Message.Attach="CloseAllButThis($dataContext)"/>
 
-                                    <MenuItem Header="Close all tabs on the Left"  
-                                              cal:Action.TargetWithoutContext="{Binding Source={x:Reference MetroWindow}, Path=DataContext}" 
+                                    <MenuItem Header="Close all tabs on the Left"
+                                              cal:Action.TargetWithoutContext="{Binding Source={x:Reference MetroWindow}, Path=DataContext}"
                                               cal:Message.Attach="CloseAllTabsOnTheLeft($dataContext)"/>
 
-                                    <MenuItem Header="Close all tabs on the Right"  
-                                              cal:Action.TargetWithoutContext="{Binding Source={x:Reference MetroWindow}, Path=DataContext}" 
+                                    <MenuItem Header="Close all tabs on the Right"
+                                              cal:Action.TargetWithoutContext="{Binding Source={x:Reference MetroWindow}, Path=DataContext}"
                                               cal:Message.Attach="CloseAllTabsOnTheRight($dataContext)"/>
                                 </ContextMenu>
                             </Setter.Value>

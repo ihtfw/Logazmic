@@ -5,12 +5,13 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:settings="clr-namespace:Logazmic.Settings"
              xmlns:log="clr-namespace:Logazmic.Core.Log"
+             xmlns:cal="http://www.caliburnproject.org"
              xmlns:controls="clr-namespace:Logazmic.Controls"
              xmlns:viewModels="clr-namespace:Logazmic.ViewModels"
              xmlns:behaviours="clr-namespace:Logazmic.Behaviours"
              xmlns:filters="clr-namespace:Logazmic.ViewModels.Filters"
              mc:Ignorable="d"
-             Focusable="False" 
+             Focusable="False"
              d:DataContext="{d:DesignInstance viewModels:LogPaneViewModel}"
              d:DesignHeight="300" d:DesignWidth="300">
     <UserControl.Resources>
@@ -100,24 +101,41 @@
                           HorizontalAlignment="Stretch" />
 
         <Grid x:Name="Tree" Grid.Row="0" Grid.Column="2" Grid.RowSpan="2">
-            <TreeView Margin="5" VerticalAlignment="Stretch" 
-                          ItemsSource="{Binding Path=ProfileFiltersViewModel.SourceFilterRootViewModel.Children}">
-                <TreeView.ItemTemplate>
-                    <HierarchicalDataTemplate ItemsSource="{Binding Path=Children}"
-                                                  DataType="{x:Type filters:SourceFilterViewModel}">
-                        <CheckBox IsChecked="{Binding Path=IsChecked}">
-                            <ContentPresenter VerticalAlignment="Center" Content="{Binding Name, Mode=OneTime}" />
-                        </CheckBox>
-                    </HierarchicalDataTemplate>
-                </TreeView.ItemTemplate>
-                <TreeView.ItemContainerStyle>
-                    <Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
-                        <Setter Property="IsExpanded" Value="True" />
-                        <Setter Property="IsSelected" Value="{Binding Path=IsSelected, Mode=TwoWay}" />
-                        <EventSetter Event="Selected" Handler="TreeViewSelectedItemChanged" />
-                    </Style>
-                </TreeView.ItemContainerStyle>
-            </TreeView>
+            <DockPanel>
+                <UniformGrid Columns="1" DockPanel.Dock="Top">
+                    <UniformGrid Rows="1">
+                        <Button cal:Message.Attach="CheckUncheck('false')" Content="Uncheck" />
+                        <Button cal:Message.Attach="CheckUncheck('true')" Content="Check" />
+                        <Button cal:Message.Attach="CollapseExpand('false')" Content="Collapse" />
+                        <Button cal:Message.Attach="CollapseExpand('true')" Content="Expand" />
+                    </UniformGrid>
+                    <DockPanel>
+                        <Button
+                            cal:Message.Attach="ClearSearchText"
+                            Content="x"
+                            DockPanel.Dock="Right" />
+                        <TextBox DockPanel.Dock="Left" Text="{Binding SearchSourceText, UpdateSourceTrigger=PropertyChanged}" />
+                    </DockPanel>
+                </UniformGrid>
+                <TreeView Margin="5" VerticalAlignment="Stretch" DockPanel.Dock="Bottom"
+                              ItemsSource="{Binding Path=ProfileFiltersViewModel.SourceFilterRootViewModel.Children}">
+                    <TreeView.ItemTemplate>
+                        <HierarchicalDataTemplate ItemsSource="{Binding Path=Children}"
+                                                      DataType="{x:Type filters:SourceFilterViewModel}">
+                            <CheckBox IsChecked="{Binding Path=IsChecked}">
+                                <ContentPresenter VerticalAlignment="Center" Content="{Binding Name, Mode=OneTime}" />
+                            </CheckBox>
+                        </HierarchicalDataTemplate>
+                    </TreeView.ItemTemplate>
+                    <TreeView.ItemContainerStyle>
+                        <Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
+                            <Setter Property="IsExpanded" Value="{Binding Path=IsExpanded, Mode=TwoWay}" />
+                            <Setter Property="IsSelected" Value="{Binding Path=IsSelected, Mode=TwoWay}" />
+                            <EventSetter Event="Selected" Handler="TreeViewSelectedItemChanged" />
+                        </Style>
+                    </TreeView.ItemContainerStyle>
+                </TreeView>
+            </DockPanel>
         </Grid>
 
         <GridSplitter Grid.ColumnSpan="3" Grid.Column="0" Grid.Row="1" Height="3" VerticalAlignment="Stretch"
